@@ -170,17 +170,20 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ...teacherRows.map((t) => t.user_id),
       ...studentRows.map((s) => s.user_id),
     ].filter(Boolean) as string[];
-    if (ids.length === 0) return;
+    if (ids.length === 0) return { teachers: teacherRows, students: studentRows };
     try {
       const { data, error } = await supabase.functions.invoke("manage-users", {
         body: { action: "list_usernames", user_ids: ids },
       });
-      const map: Record<string, string> = (!error && data?.usernames) || {};
-      if (Object.keys(map).length === 0) return;
-      setTeachers((prev) => prev.map((t) => (t.user_id && map[t.user_id] ? { ...t, username: map[t.user_id] } : t)));
-      setStudents((prev) => prev.map((s) => (s.user_id && map[s.user_id] ? { ...s, username: map[s.user_id] } : s)));
+      if (error) throw error;
+      const map: Record<string, string> = data?.usernames || {};
+      return {
+        teachers: teacherRows.map((t) => ({ ...t, username: (t.user_id && map[t.user_id]) || t.username || "" })),
+        students: studentRows.map((s) => ({ ...s, username: (s.user_id && map[s.user_id]) || s.username || "" })),
+      };
     } catch (err) {
       console.warn("Username lookup unavailable:", err);
+      return { teachers: teacherRows, students: studentRows };
     }
   }, []);
 
@@ -197,10 +200,12 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (tRes.error) throw tRes.error;
       const mappedTeachers = (tRes.data || []).map(mapTeacher);
       const mappedStudents = studentRows.map(mapStudent);
+      const hydrated = user.role !== "student"
+        ? await hydrateUsernames(mappedTeachers, mappedStudents)
+        : { teachers: mappedTeachers, students: mappedStudents };
       setSchools((sRes.data || []).map(mapSchool));
-      setTeachers(mappedTeachers);
-      setStudents(mappedStudents);
-      if (user.role !== "student") void hydrateUsernames(mappedTeachers, mappedStudents);
+      setTeachers(hydrated.teachers);
+      setStudents(hydrated.students);
     } catch (err) { console.error("Fetch error:", err); }
     setLoading(false);
   }, [user, hydrateUsernames]);

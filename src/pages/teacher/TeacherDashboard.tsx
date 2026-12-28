@@ -64,7 +64,10 @@ const TeacherDashboard = () => {
             <div className="space-y-2">
               {myStudents.map((s) => (
                 <div key={s.id} className="flex items-center justify-between py-1">
-                  <span className="text-sm text-white font-body font-semibold">{s.name}</span>
+                  <div className="min-w-0">
+                    <span className="text-sm text-white font-body font-semibold block truncate">{s.name}</span>
+                    <span className="text-[11px] text-neon-blue/80 font-body">Username: {s.username || "—"}</span>
+                  </div>
                   <span className="text-xs text-white/80 font-semibold">{s.class} ({s.section})</span>
                 </div>
               ))}

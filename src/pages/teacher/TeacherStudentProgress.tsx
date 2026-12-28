@@ -72,6 +72,7 @@ const TeacherStudentProgress = () => {
                   <div className="flex-1 text-left">
                     <h3 className="font-display text-sm font-bold text-white">{student.name}</h3>
                     <p className="text-xs text-white/40 font-body">{student.class} ({student.section || "A"}) · Roll #{student.rollNo}</p>
+                    <p className="text-[11px] text-neon-blue/80 font-body">Username: {student.username || "—"}</p>
                   </div>
                   <div className="flex items-center gap-3">
                     <span className={`text-sm font-bold font-display ${pct >= 80 ? "text-neon-green" : pct >= 40 ? "text-neon-orange" : "text-white/50"}`}>{pct}%</span>

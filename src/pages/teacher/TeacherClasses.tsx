@@ -76,7 +76,10 @@ const TeacherClasses = () => {
                               <div key={s.id} className="bg-white/5 rounded-lg px-3 py-2 flex items-center justify-between">
                                 <div className="flex items-center gap-2">
                                   <GraduationCap className="w-4 h-4 text-neon-green" />
-                                  <span className="text-sm text-white/80 font-body">{s.name}</span>
+                                  <div className="min-w-0">
+                                    <span className="text-sm text-white/80 font-body block truncate">{s.name}</span>
+                                    <span className="text-[11px] text-neon-blue/80 font-body">Username: {s.username || "—"}</span>
+                                  </div>
                                 </div>
                                 <span className="text-xs text-white/40">Roll #{s.rollNo} · {s.xp} XP</span>
                               </div>
