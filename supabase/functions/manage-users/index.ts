@@ -204,7 +204,7 @@ Deno.serve(async (req) => {
       if (caller.id !== user_id && !isAdmin) {
         return jsonResponse({ error: "Can only change your own password" }, 403);
       }
-      const { error } = await supabase.auth.admin.updateUser(user_id, { password: new_password });
+      const { error } = await supabase.auth.admin.updateUserById(user_id, { password: new_password });
       if (error) return jsonResponse({ error: error.message }, 400);
       return jsonResponse({ success: true });
     }
@@ -215,22 +215,44 @@ Deno.serve(async (req) => {
       if (!isAdmin && !isSchool && !isTeacher) {
         return jsonResponse({ usernames: {} });
       }
-      const wanted: string[] = Array.isArray(body.user_ids) ? body.user_ids.filter(Boolean) : [];
+      const wanted: string[] = Array.isArray(body.user_ids)
+        ? [...new Set((body.user_ids as unknown[]).filter((id): id is string => typeof id === "string" && id.length > 0))].slice(0, 5000)
+        : [];
       if (wanted.length === 0) return jsonResponse({ usernames: {} });
 
-      const wantedSet = new Set(wanted);
+      let allowedIds = new Set(wanted);
+      if (!isAdmin) {
+        const [studentResult, teacherResult] = await Promise.all([
+          isSchool && schoolRecord
+            ? supabase.from("students").select("user_id").eq("school_id", schoolRecord.id).in("user_id", wanted)
+            : isTeacher && teacherRecord
+              ? supabase.from("students").select("user_id").eq("school_id", teacherRecord.school_id).eq("teacher_id", teacherRecord.id).in("user_id", wanted)
+              : Promise.resolve({ data: [], error: null }),
+          isSchool && schoolRecord
+            ? supabase.from("teachers").select("user_id").eq("school_id", schoolRecord.id).in("user_id", wanted)
+            : Promise.resolve({ data: [], error: null }),
+        ]);
+        if (studentResult.error) return jsonResponse({ error: studentResult.error.message }, 400);
+        if (teacherResult.error) return jsonResponse({ error: teacherResult.error.message }, 400);
+        allowedIds = new Set(
+          [...(studentResult.data || []), ...(teacherResult.data || [])]
+            .map((row: any) => row.user_id)
+            .filter(Boolean),
+        );
+      }
+
       const usernames: Record<string, string> = {};
-      const perPage = 1000;
-      for (let page = 1; page <= 30; page++) {
-        const { data, error } = await supabase.auth.admin.listUsers({ page, perPage });
-        if (error) return jsonResponse({ error: error.message }, 400);
-        const users = data?.users || [];
-        for (const u of users) {
-          if (!wantedSet.has(u.id)) continue;
+      const targetIds = wanted.filter((id) => allowedIds.has(id));
+      for (let i = 0; i < targetIds.length; i += 10) {
+        const chunk = targetIds.slice(i, i + 10);
+        const results = await Promise.all(chunk.map((id) => supabase.auth.admin.getUserById(id)));
+        for (let j = 0; j < results.length; j++) {
+          const { data, error } = results[j];
+          if (error || !data?.user) continue;
+          const u = data.user;
           const metaName = (u.user_metadata as any)?.username;
-          usernames[u.id] = metaName || (u.email || "").split("@")[0];
+          usernames[chunk[j]] = metaName || (u.email || "").split("@")[0];
         }
-        if (users.length < perPage || Object.keys(usernames).length >= wantedSet.size) break;
       }
       return jsonResponse({ usernames });
     }
